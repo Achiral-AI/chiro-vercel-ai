@@ -1,0 +1,34 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@achiral/chiro':
+        specifier: ^0.1.0
+        version: 0.1.0
+    devDependencies:
+      typescript:
+        specifier: ^5.5.0
+        version: 5.9.3
+
+packages:
+
+  '@achiral/chiro@0.1.0':
+    resolution: {integrity: sha512-rh5DCsFKqzt2w+0dUx65WnvReSGu0LNLaNUpL2oQYwGVU/HwecSZ7ZK1fwD4S6H2Lh9Y1atobawBlifSW7b0Uw==}
+    engines: {node: '>=20'}
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+snapshots:
+
+  '@achiral/chiro@0.1.0': {}
+
+  typescript@5.9.3: {}

@@ -1,0 +1,58 @@
+{
+  "name": "@achiral/chiro-vercel-ai",
+  "version": "0.0.0",
+  "description": "Thin Vercel AI SDK helpers for the Achiral Memory API",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "license": "Apache-2.0",
+  "homepage": "https://achiral.ai/memory-api",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Achiral-AI/chiro-vercel-ai.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Achiral-AI/chiro-vercel-ai/issues"
+  },
+  "keywords": [
+    "achiral",
+    "chiro",
+    "memory-api",
+    "ai-sdk",
+    "vercel-ai-sdk",
+    "agent-memory"
+  ],
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "pnpm build && tsc -p tsconfig.test.json && node dist-test/index.test.js",
+    "prepack": "pnpm build",
+    "pack:dry": "npm pack --dry-run",
+    "publish:npm": "npm publish --access public --provenance"
+  },
+  "dependencies": {
+    "@achiral/chiro": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
