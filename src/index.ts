@@ -1,4 +1,4 @@
-import type { Chiro, MemoryRecord, RecallResponse, RememberResponse } from "@achiral/chiro";
+import type { Chiro, EncodeResponse, MemoryRecord, RecallResponse, RetrieveResponse } from "@achiral/chiro";
 
 export type AiMessage = {
   role?: string;
@@ -12,13 +12,15 @@ export type MemoryScope = {
   intent?: string;
 };
 
-export type RecallForMessagesInput = MemoryScope & {
+export type RetrieveForMessagesInput = MemoryScope & {
   messages: AiMessage[];
   limit?: number;
   includeContext?: boolean;
 };
 
-export type RememberFromMessagesInput = MemoryScope & {
+export type RecallForMessagesInput = RetrieveForMessagesInput;
+
+export type EncodeFromMessagesInput = MemoryScope & {
   messages: AiMessage[];
   responseText: string;
   source?: string;
@@ -26,20 +28,26 @@ export type RememberFromMessagesInput = MemoryScope & {
   metadata?: Record<string, unknown>;
 };
 
+export type RememberFromMessagesInput = EncodeFromMessagesInput;
+
 export type AchiralMemoryHelpers = {
+  retrieveForMessages(input: RetrieveForMessagesInput): Promise<RetrieveResponse>;
   recallForMessages(input: RecallForMessagesInput): Promise<RecallResponse>;
-  rememberFromMessages(input: RememberFromMessagesInput): Promise<RememberResponse>;
+  encodeFromMessages(input: EncodeFromMessagesInput): Promise<EncodeResponse>;
+  rememberFromMessages(input: RememberFromMessagesInput): Promise<EncodeResponse>;
 };
 
 export function withAchiralMemory(memory: Chiro, defaults: MemoryScope = {}): AchiralMemoryHelpers {
   return {
+    retrieveForMessages: (input) => retrieveForMessages(memory, { ...defaults, ...input }),
     recallForMessages: (input) => recallForMessages(memory, { ...defaults, ...input }),
+    encodeFromMessages: (input) => encodeFromMessages(memory, { ...defaults, ...input }),
     rememberFromMessages: (input) => rememberFromMessages(memory, { ...defaults, ...input }),
   };
 }
 
-export function recallForMessages(memory: Chiro, input: RecallForMessagesInput): Promise<RecallResponse> {
-  return memory.recall({
+export function retrieveForMessages(memory: Chiro, input: RetrieveForMessagesInput): Promise<RetrieveResponse> {
+  return memory.retrieve({
     query: messagesToQuery(input.messages),
     limit: input.limit ?? 8,
     includeContext: input.includeContext ?? true,
@@ -50,11 +58,15 @@ export function recallForMessages(memory: Chiro, input: RecallForMessagesInput):
   });
 }
 
-export function rememberFromMessages(
+export function recallForMessages(memory: Chiro, input: RecallForMessagesInput): Promise<RecallResponse> {
+  return retrieveForMessages(memory, input);
+}
+
+export function encodeFromMessages(
   memory: Chiro,
-  input: RememberFromMessagesInput,
-): Promise<RememberResponse> {
-  return memory.remember({
+  input: EncodeFromMessagesInput,
+): Promise<EncodeResponse> {
+  return memory.encode({
     content: input.responseText,
     source: input.source ?? "vercel-ai-sdk",
     memoryKind: input.memoryKind ?? "conversation_outcome",
@@ -67,6 +79,13 @@ export function rememberFromMessages(
       ...input.metadata,
     },
   });
+}
+
+export function rememberFromMessages(
+  memory: Chiro,
+  input: RememberFromMessagesInput,
+): Promise<EncodeResponse> {
+  return encodeFromMessages(memory, input);
 }
 
 export function memoriesToSystemMessage(memories: MemoryRecord[]): AiMessage | undefined {
@@ -89,7 +108,7 @@ function messagesToQuery(messages: AiMessage[]): string {
     .filter(Boolean)
     .join("\n");
 
-  return text || "Recall relevant memory for the next response.";
+  return text || "Retrieve relevant memory for the next response.";
 }
 
 function contentToText(content: unknown): string {

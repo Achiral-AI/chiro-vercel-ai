@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@achiral/chiro':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
     devDependencies:
       typescript:
         specifier: ^5.5.0
@@ -18,8 +18,8 @@ importers:
 
 packages:
 
-  '@achiral/chiro@0.1.0':
-    resolution: {integrity: sha512-rh5DCsFKqzt2w+0dUx65WnvReSGu0LNLaNUpL2oQYwGVU/HwecSZ7ZK1fwD4S6H2Lh9Y1atobawBlifSW7b0Uw==}
+  '@achiral/chiro@0.2.0':
+    resolution: {integrity: sha512-p4aL/oRDjf3Ye1r2Gm5z7dUmmCybI9ZiTpK3DuUk5FRQuFsp5OQ7aol2qm/n/r057z93k7jJn4MHl8oJ59Ikcg==}
     engines: {node: '>=20'}
 
   typescript@5.9.3:
@@ -29,6 +29,6 @@ packages:
 
 snapshots:
 
-  '@achiral/chiro@0.1.0': {}
+  '@achiral/chiro@0.2.0': {}
 
   typescript@5.9.3: {}

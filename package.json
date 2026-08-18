@@ -44,7 +44,7 @@
     "publish:npm": "npm publish --access public --provenance"
   },
   "dependencies": {
-    "@achiral/chiro": "^0.1.0"
+    "@achiral/chiro": "^0.2.0"
   },
   "devDependencies": {
     "typescript": "^5.5.0"

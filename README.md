@@ -20,25 +20,27 @@ npm install @achiral/chiro @achiral/chiro-vercel-ai
 
 ```ts
 import { Chiro } from "@achiral/chiro";
-import { recallForMessages, rememberFromMessages } from "@achiral/chiro-vercel-ai";
+import { encodeFromMessages, retrieveForMessages } from "@achiral/chiro-vercel-ai";
 
 const memory = new Chiro({
   apiKey: process.env.ACHIRAL_API_KEY!,
   baseURL: process.env.ACHIRAL_BASE_URL!,
 });
 
-const recalled = await recallForMessages(memory, {
+const retrieval = await retrieveForMessages(memory, {
   messages,
   namespace: "web-app",
   intent: "answer user question",
 });
 
-await rememberFromMessages(memory, {
+await encodeFromMessages(memory, {
   messages,
   responseText: "User prefers concise release notes.",
   namespace: "web-app",
   intent: "write useful outcome",
 });
 ```
+
+Natural aliases are available: `recallForMessages()` for `retrieveForMessages()` and `rememberFromMessages()` for `encodeFromMessages()`.
 
 Keep API keys server-side. Use `namespace` to separate apps, services, or environments. Use `intent` to describe why the memory call is happening.
