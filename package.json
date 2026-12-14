@@ -1,7 +1,7 @@
 {
   "name": "@achiral/chiro-vercel-ai",
-  "version": "0.0.0",
-  "description": "Thin Vercel AI SDK helpers for the Achiral Memory API",
+  "version": "0.1.0",
+  "description": "Vercel AI SDK tools and helpers for Chiro, the Achiral Memory API: team memory and history for AI SDK apps",
   "type": "module",
   "packageManager": "pnpm@11.9.0",
   "license": "Apache-2.0",
@@ -19,7 +19,9 @@
     "memory-api",
     "ai-sdk",
     "vercel-ai-sdk",
-    "agent-memory"
+    "ai-sdk-tools",
+    "agent-memory",
+    "team-memory"
   ],
   "sideEffects": false,
   "files": [
@@ -44,10 +46,16 @@
     "publish:npm": "npm publish --access public --provenance"
   },
   "dependencies": {
-    "@achiral/chiro": "^0.2.0"
+    "@achiral/chiro": "^0.3.1"
+  },
+  "peerDependencies": {
+    "ai": "^6.0.0 || ^7.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.5.0"
+    "@types/node": "^22.20.8",
+    "ai": "^7.1.5",
+    "typescript": "^5.5.0",
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=20"

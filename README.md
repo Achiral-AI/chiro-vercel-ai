@@ -1,46 +1,69 @@
 # @achiral/chiro-vercel-ai
 
-Thin Vercel AI SDK helpers for the [Achiral Memory API](https://achiral.ai/memory-api).
-
-This package is not a separate memory layer. It calls the canonical [`@achiral/chiro`](https://www.npmjs.com/package/@achiral/chiro) SDK underneath.
+Vercel AI SDK tools and helpers for Chiro, the [Achiral Memory API](https://achiral.ai/memory-api). Everything here calls the [`@achiral/chiro`](https://www.npmjs.com/package/@achiral/chiro) SDK. This package stores nothing itself.
 
 ## Status
 
 Prepared for implementation. Publish only after adapter demand is clear and the examples prove that this removes real boilerplate for Vercel AI SDK apps.
 
-The scaffold does not import the Vercel AI SDK yet. Add a peer dependency only when the adapter needs framework-native types or middleware.
-
 ## Install
 
 ```bash
-npm install @achiral/chiro @achiral/chiro-vercel-ai
+npm install @achiral/chiro-vercel-ai @achiral/chiro ai
 ```
+
+Needs AI SDK 6 or 7.
 
 ## Example
 
 ```ts
+import { anthropic } from "@ai-sdk/anthropic";
 import { Chiro } from "@achiral/chiro";
-import { encodeFromMessages, retrieveForMessages } from "@achiral/chiro-vercel-ai";
+import { achiralTools } from "@achiral/chiro-vercel-ai";
+import { generateText, stepCountIs } from "ai";
 
-const memory = new Chiro({
-  apiKey: process.env.ACHIRAL_API_KEY!,
-  baseURL: process.env.ACHIRAL_BASE_URL!,
-});
+const client = new Chiro({ apiKey: process.env.ACHIRAL_API_KEY! });
 
-const retrieval = await retrieveForMessages(memory, {
-  messages,
-  namespace: "web-app",
-  intent: "answer user question",
-});
-
-await encodeFromMessages(memory, {
-  messages,
-  responseText: "User prefers concise release notes.",
-  namespace: "web-app",
-  intent: "write useful outcome",
+const { text } = await generateText({
+  model: anthropic("claude-sonnet-5-5"),
+  tools: achiralTools(client, { namespace: "web-app" }),
+  stopWhen: stepCountIs(5),
+  prompt: "How long do refunds take?",
 });
 ```
 
-Natural aliases are available: `recallForMessages()` for `retrieveForMessages()` and `rememberFromMessages()` for `encodeFromMessages()`.
+Keep API keys on the server. `namespace` separates apps, services or environments. `intent` says why the app is asking. `agent` and `userId` scope the calls the same way they do in `@achiral/chiro`.
 
-Keep API keys server-side. Use `namespace` to separate apps, services, or environments. Use `intent` to describe why the memory call is happening.
+## Tools
+
+`achiralTools(client, options)` returns four tools for `generateText`, `streamText` or an agent:
+
+| Tool                | Calls                     | Returns                                                                                 |
+| :------------------ | :------------------------ | :-------------------------------------------------------------------------------------- |
+| `retrieveMemory`    | `client.retrieve`         | Up to `limit` memories (default 8): `id`, `content`, `trust`, `confidence`, `updatedAt` |
+| `encodeMemory`      | `client.encode`           | Chiro's response. The source is `vercel-ai-sdk`.                                        |
+| `retrieveHistory`   | `client.history.retrieve` | Up to three passages that match a cue                                                   |
+| `readHistoryWindow` | `client.history.window`   | A passage and the events just before and after it                                       |
+
+The memory tools use the scope you pass. History belongs to the environment, so the history tools take no scope. They answer only when the environment's owner has left history retrieval on, which is the default. Each tool passes the AI SDK's abort signal to the request.
+
+`trust` is `"untrusted"` for memory written from outside the team, such as a website visitor or a public form, through an untrusted key or a write labelled untrusted. Everything else is `"trusted"`. The tool description tells the model what the label means.
+
+## Helpers
+
+To retrieve before a call and save after it without tools:
+
+```ts
+import { encodeFromMessages, memoriesToSystemMessage, retrieveForMessages } from "@achiral/chiro-vercel-ai";
+
+const retrieval = await retrieveForMessages(client, { messages, namespace: "web-app" });
+const system = memoriesToSystemMessage(retrieval.memories ?? []);
+
+await encodeFromMessages(client, {
+  messages,
+  responseText: "User prefers concise release notes.",
+  namespace: "web-app",
+});
+```
+
+`retrieveForMessages` searches with the text of the last six messages. `memoriesToSystemMessage` lists the memories in one system message and prefixes untrusted ones with `(unverified, from outside the team)`, the label Chiro uses in its own context. `recallForMessages()` and `rememberFromMessages()` are aliases, and `withAchiralMemory(client, scope)` binds a default scope to all four helpers.
