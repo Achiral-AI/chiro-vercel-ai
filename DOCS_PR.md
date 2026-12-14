@@ -28,7 +28,7 @@ description: Learn how to use Achiral memory with the AI SDK.
 
 # Achiral
 
-{/* TODO(Marvin): one-line definition of Achiral. There is no approved one yet; agree it before opening the PR. */}
+[Achiral](https://achiral.ai) is ACT-R-inspired, non-deterministic, multiplayer memory for teams of people and agents.
 
 The [`@achiral/chiro-vercel-ai`](https://www.npmjs.com/package/@achiral/chiro-vercel-ai) package adds Chiro, the [Achiral Memory API](https://achiral.ai/memory-api), to the AI SDK as tools.
 

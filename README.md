@@ -2,6 +2,8 @@
 
 Vercel AI SDK tools and helpers for Chiro, the [Achiral Memory API](https://achiral.ai/memory-api). Everything here calls the [`@achiral/chiro`](https://www.npmjs.com/package/@achiral/chiro) SDK. This package stores nothing itself.
 
+[Achiral](https://achiral.ai) is ACT-R-inspired, non-deterministic, multiplayer memory for teams of people and agents.
+
 ## Status
 
 Prepared for implementation. Publish only after adapter demand is clear and the examples prove that this removes real boilerplate for Vercel AI SDK apps.
@@ -67,3 +69,10 @@ await encodeFromMessages(client, {
 ```
 
 `retrieveForMessages` searches with the text of the last six messages. `memoriesToSystemMessage` lists the memories in one system message and prefixes untrusted ones with `(unverified, from outside the team)`, the label Chiro uses in its own context. `recallForMessages()` and `rememberFromMessages()` are aliases, and `withAchiralMemory(client, scope)` binds a default scope to all four helpers.
+
+## Related
+
+- [`@achiral/chiro`](https://www.npmjs.com/package/@achiral/chiro): the TypeScript SDK for the Memory API
+- [`@achiral/chiro-langchain`](https://www.npmjs.com/package/@achiral/chiro-langchain): LangChain retrievers
+- [`@achiral/chiro-llamaindex`](https://www.npmjs.com/package/@achiral/chiro-llamaindex): LlamaIndex.TS retrievers
+- [Memory API](https://achiral.ai/memory-api) and [achiral.ai](https://achiral.ai)
