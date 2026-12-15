@@ -4,10 +4,6 @@ Vercel AI SDK tools and helpers for Chiro, the [Achiral Memory API](https://achi
 
 [Achiral](https://achiral.ai) is ACT-R-inspired, non-deterministic, multiplayer memory for teams of people and agents.
 
-## Status
-
-Prepared for implementation. Publish only after adapter demand is clear and the examples prove that this removes real boilerplate for Vercel AI SDK apps.
-
 ## Install
 
 ```bash

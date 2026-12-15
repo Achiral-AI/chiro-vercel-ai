@@ -1,20 +1,41 @@
 name: CI
 
 on:
-  push:
+  pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  package:
+    name: Test and install Vercel AI adapter
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
         with:
-          version: 11.9.0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
       - run: pnpm test
+      - name: Install the built package in a clean consumer
+        run: |
+          tarball=$(npm pack --ignore-scripts --silent)
+          version=$(node -p "require('./package.json').version")
+          consumer=$(mktemp -d)
+          npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund "./$tarball"
+          cd "$consumer"
+          test "$(node -p "require('./node_modules/@achiral/chiro-vercel-ai/package.json').version")" = "$version"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import * as adapter from '@achiral/chiro-vercel-ai'
+          for (const name of ['achiralTools', 'retrieveForMessages', 'encodeFromMessages', 'memoriesToSystemMessage', 'withAchiralMemory']) {
+            assert.equal(typeof adapter[name], 'function', name)
+          }
+          JS
