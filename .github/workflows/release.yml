@@ -2,28 +2,141 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run checks without publishing
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
   id-token: write
 
+concurrency:
+  group: chiro-vercel-ai-npm-release
+  cancel-in-progress: false
+
 jobs:
-  publish:
-    if: ${{ startsWith(github.event.head_commit.message, 'release:') }}
+  npm:
+    name: Publish to npm
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          version: 11.9.0
-      - uses: actions/setup-node@v4
+          fetch-depth: 0
+
+      - name: Select release source
+        id: source
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+            # A failed publish may have left the tag behind. Retry only
+            # from that exact commit, never from a later main checkout.
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              git merge-base --is-ancestor "refs/tags/$tag" HEAD
+              git checkout --detach "refs/tags/$tag"
+              test "$(node -p "require('./package.json').version")" = "$version"
+            fi
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: npm publish --access public --provenance
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm test
+
+      - name: Pack tested build
+        id: pack
+        run: |
+          npm pack --ignore-scripts --json > "$RUNNER_TEMP/pack.json"
+          node -e '
+            const [pkg] = require(process.env.RUNNER_TEMP + "/pack.json")
+            if (pkg.name !== "@achiral/chiro-vercel-ai") throw new Error("Unexpected package")
+            console.log("file=" + pkg.filename)
+            console.log("integrity=" + pkg.integrity)
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Test clean tarball installation
+        env:
+          TARBALL: ${{ steps.pack.outputs.file }}
+        run: |
+          mkdir "$RUNNER_TEMP/consumer"
+          npm install --prefix "$RUNNER_TEMP/consumer" --ignore-scripts --no-audit --no-fund "./$TARBALL"
+          cd "$RUNNER_TEMP/consumer"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import * as adapter from '@achiral/chiro-vercel-ai'
+          for (const name of ['achiralTools', 'retrieveForMessages', 'encodeFromMessages', 'memoriesToSystemMessage', 'withAchiralMemory']) {
+            assert.equal(typeof adapter[name], 'function', name)
+          }
+          JS
+
+      - name: Check the exact version on npm
+        id: registry
+        if: steps.source.outputs.tagged != 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          INTEGRITY: ${{ steps.pack.outputs.integrity }}
+        run: |
+          node --input-type=module <<'JS'
+          const { VERSION, INTEGRITY } = process.env
+          const res = await fetch('https://registry.npmjs.org/@achiral%2fchiro-vercel-ai/' + encodeURIComponent(VERSION))
+          if (res.status === 404) {
+            console.log('Version absent from npm.')
+            const { appendFileSync } = await import('node:fs')
+            appendFileSync(process.env.GITHUB_OUTPUT, 'missing=true\n')
+          } else {
+            if (!res.ok) throw new Error('npm lookup failed: ' + res.status)
+            const pkg = await res.json()
+            if (pkg.version !== VERSION || !INTEGRITY || pkg.dist?.integrity !== INTEGRITY) {
+              throw new Error('Published tarball differs from this build. Do not move the tag.')
+            }
+            console.log('Verified existing npm tarball.')
+          }
+          JS
+
+      - name: Publish missing version
+        if: steps.registry.outputs.missing == 'true' && (github.event_name == 'push' || !inputs.dry_run)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TARBALL: ${{ steps.pack.outputs.file }}
+          TAG: ${{ steps.source.outputs.tag }}
+          TAGGED: ${{ steps.source.outputs.tagged }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo "::error::Configure NPM_TOKEN with publish access"; exit 1; }
+          if [ "$TAGGED" != true ]; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          npm publish "./$TARBALL" --access public --provenance
+
+      - name: Complete GitHub release
+        if: steps.registry.outcome == 'success' && (github.event_name == 'push' || !inputs.dry_run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes "Published @achiral/chiro-vercel-ai $TAG to npm."
+          fi
