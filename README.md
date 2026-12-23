@@ -18,17 +18,21 @@ Needs AI SDK 6 or 7.
 import { anthropic } from "@ai-sdk/anthropic";
 import { Chiro } from "@achiral/chiro";
 import { achiralTools } from "@achiral/chiro-vercel-ai";
-import { generateText, stepCountIs } from "ai";
+import { generateText, hasToolCall, stepCountIs } from "ai";
 
 const client = new Chiro({ apiKey: process.env.ACHIRAL_API_KEY! });
 
 const { text } = await generateText({
   model: anthropic("claude-sonnet-5-5"),
-  tools: achiralTools(client, { namespace: "web-app" }),
-  stopWhen: stepCountIs(5),
+  system: "Search memory before you answer. After you answer, save anything the team should remember.",
+  tools: achiralTools(client, { namespace: "web-app", intent: "answer a support question" }),
+  // `text` comes from the last step only, so stop once the memory is saved.
+  stopWhen: [hasToolCall("encodeMemory"), stepCountIs(5)],
   prompt: "How long do refunds take?",
 });
 ```
+
+The model calls `retrieveMemory` before it answers and `encodeMemory` after.
 
 Keep API keys on the server. `namespace` separates apps, services or environments. `intent` says why the app is asking. `agent` and `userId` scope the calls the same way they do in `@achiral/chiro`.
 
