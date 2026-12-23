@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateText, stepCountIs } from "ai";
+import { generateText, hasToolCall, stepCountIs } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import type { Chiro } from "@achiral/chiro";
 import {
@@ -209,7 +209,7 @@ const execOptions = { toolCallId: "call_1", messages: [], abortSignal: signal, c
   });
 }
 
-// The tools run inside generateText: the model calls retrieveMemory and gets Chiro's answer back.
+// The tools run inside generateText: the model recalls memory before it answers and writes back after.
 {
   const { client, toolCalls } = fakeClient();
   let step = 0;
@@ -235,9 +235,18 @@ const execOptions = { toolCallId: "call_1", messages: [], abortSignal: signal, c
           warnings: [],
         };
       }
+      // The model answers, then saves what it told the customer.
       return {
-        content: [{ type: "text", text: "Refunds take 5 days." }],
-        finishReason: { unified: "stop", raw: undefined },
+        content: [
+          { type: "text", text: "Refunds take 5 days." },
+          {
+            type: "tool-call",
+            toolCallId: "call_2",
+            toolName: "encodeMemory",
+            input: JSON.stringify({ content: "Told a customer that refunds take 5 days." }),
+          },
+        ],
+        finishReason: { unified: "tool-calls", raw: undefined },
         usage,
         warnings: [],
       };
@@ -247,15 +256,25 @@ const execOptions = { toolCallId: "call_1", messages: [], abortSignal: signal, c
   const result = await generateText({
     model,
     prompt: "How long do refunds take?",
-    tools: achiralTools(client),
-    stopWhen: stepCountIs(2),
+    tools: achiralTools(client, { namespace: "support", intent: "answer customer question" }),
+    // The README example's stop condition: end the run once the memory is saved, so `text` is the answer.
+    stopWhen: [hasToolCall("encodeMemory"), stepCountIs(5)],
   });
 
-  assert.equal(toolCalls[0][0], "retrieve");
+  // Chiro sees the recall first and the write-back second, both in the app's scope.
+  const scope = { agent: undefined, userId: undefined, namespace: "support", intent: "answer customer question" };
+  assert.deepEqual(
+    toolCalls.map(([method, input]) => [method, input]),
+    [
+      ["retrieve", { query: "refunds", limit: 8, ...scope }],
+      ["encode", { content: "Told a customer that refunds take 5 days.", source: "vercel-ai-sdk", ...scope }],
+    ],
+  );
   const toolResult = result.steps[0].toolResults[0];
   assert.equal(toolResult.toolName, "retrieveMemory");
   assert.equal((toolResult.output as { memories: { trust: string }[] }).memories[1].trust, "untrusted");
   assert.equal(result.text, "Refunds take 5 days.");
+  assert.equal(result.steps[1].toolResults[0].toolName, "encodeMemory");
 }
 
 console.log("ok");
